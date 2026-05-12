@@ -1,0 +1,664 @@
+/* ═══════════════════════════════════════════
+   PDF LIBRARY
+   ═══════════════════════════════════════════ */
+const MAX_PDF_SIZE = 8 * 1024 * 1024;
+
+function getStudentPdfs() {
+  return JSON.parse(localStorage.getItem('pdf_personal_' + (ME?.massar || '')) || '[]');
+}
+
+function saveStudentPdfs(d) {
+  if (ME) localStorage.setItem('pdf_personal_' + ME.massar, JSON.stringify(d));
+}
+
+function getSchoolPdfs() {
+  return JSON.parse(localStorage.getItem('global_pdf_library') || '[]');
+}
+
+function renderPdfLibrary() {
+  renderStudentPdfCards();
+  renderSchoolPdfCards();
+  const count = getSchoolPdfs().length + getStudentPdfs().length;
+  const totalEl = document.getElementById('pdf-total-count');
+  if (totalEl) animateNumber(totalEl, parseInt(totalEl.textContent) || 0, count, 600);
+}
+
+function renderStudentPdfCards() {
+  const items = getStudentPdfs();
+  const container = document.getElementById('student-pdf-cards');
+  if (!items.length) {
+    container.innerHTML = `<div class="empty-state"><span class="empty-state-icon">📂</span><div class="empty-state-text">لم ترفع أي كتاب بعد</div></div>`;
+    return;
+  }
+  container.innerHTML = items.map((item, i) => `
+    <div class="pdf-card" style="animation-delay: ${i * 50}ms">
+      <div class="pdf-icon">📄</div>
+      <div class="pdf-info">
+        <div class="pdf-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
+        <span class="pdf-badge personal">📁 شخصي</span>
+        <div class="pdf-meta">${item.date} · ${item.size}</div>
+        <div class="pdf-actions">
+          <button class="pdf-btn pdf-btn-read" onclick="openPdfFromStorage('personal', ${i})">📖 قراءة</button>
+          <button class="pdf-btn pdf-btn-download" onclick="downloadPdfFromStorage('personal', ${i})">⬇️ تحميل</button>
+          <button class="pdf-btn pdf-btn-delete" onclick="deleteStudentPdf(${i})">🗑️ حذف</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function renderSchoolPdfCards() {
+  const items = getSchoolPdfs();
+  const container = document.getElementById('school-pdf-cards');
+  if (!items.length) {
+    container.innerHTML = `<div class="empty-state"><span class="empty-state-icon">🏫</span><div class="empty-state-text">لا توجد كتب مدرسية بعد</div></div>`;
+    return;
+  }
+  container.innerHTML = items.map((item, i) => `
+    <div class="pdf-card" style="animation-delay: ${i * 50}ms">
+      <div class="pdf-icon">📘</div>
+      <div class="pdf-info">
+        <div class="pdf-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
+        <span class="pdf-badge school">🏫 مدرسي</span>
+        <div class="pdf-meta">${item.date || ''}</div>
+        <div class="pdf-actions">
+          <button class="pdf-btn pdf-btn-read" onclick="openPdfFromStorage('school', ${i})">📖 قراءة</button>
+          <button class="pdf-btn pdf-btn-download" onclick="downloadPdfFromStorage('school', ${i})">⬇️ تحميل</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function showUploadStatus(type, msg) {
+  const el = document.getElementById('student-upload-status');
+  el.className = `upload-status active ${type}`;
+  el.innerHTML = msg;
+  if (type === 'success' || type === 'error') {
+    setTimeout(() => { el.style.display = 'none'; el.className = 'upload-status'; }, 5000);
+  }
+}
+
+function handleStudentDrop(e) {
+  e.preventDefault();
+  document.getElementById('student-upload-zone').classList.remove('dragging');
+  const file = e.dataTransfer.files?.[0];
+  if (file) processStudentPdfFile(file);
+}
+
+function handleStudentPdfUpload(e) {
+  const file = e.target.files?.[0];
+  if (file) processStudentPdfFile(file);
+  e.target.value = '';
+}
+
+function processStudentPdfFile(file) {
+  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    showUploadStatus('error', '❌ يرجى اختيار ملف PDF فقط');
+    return;
+  }
+  if (file.size > MAX_PDF_SIZE) {
+    const sizeMB = (file.size / 1024 / 1024).toFixed(1);
+    showUploadStatus('error', `❌ حجم الملف كبير جداً (${sizeMB} MB). الحد الأقصى 8 MB`);
+    return;
+  }
+
+  showUploadStatus('loading', '⏳ جاري رفع الملف…');
+  const progWrap = document.getElementById('student-upload-progress');
+  const progFill = document.getElementById('student-prog-fill');
+  const progPct = document.getElementById('student-prog-pct');
+  const progFilename = document.getElementById('student-prog-filename');
+  progWrap.classList.add('active');
+  progFilename.textContent = file.name;
+
+  const reader = new FileReader();
+  reader.onprogress = (e) => {
+    if (e.lengthComputable) {
+      const pct = Math.round((e.loaded / e.total) * 100);
+      progFill.style.width = pct + '%';
+      progPct.textContent = pct + '%';
+    }
+  };
+  reader.onload = () => {
+    progFill.style.width = '100%';
+    progPct.textContent = '100%';
+
+    try {
+      const newItem = {
+        id: 'pdf_' + Date.now(),
+        title: file.name.replace(/\\.pdf$/i, ''),
+        dataUrl: reader.result,
+        date: new Date().toLocaleDateString('ar-MA'),
+        size: formatFileSize(file.size)
+      };
+      const items = getStudentPdfs();
+      items.unshift(newItem);
+      saveStudentPdfs(items);
+
+      const s = getState();
+      if (!s.pdfUploaded) s.pdfUploaded = 0;
+      s.pdfUploaded++;
+      addPts(10, 'رفع ملف PDF', s);
+      saveState(s);
+      checkBadges();
+
+      setTimeout(() => {
+        progWrap.classList.remove('active');
+        progFill.style.width = '0%';
+        showUploadStatus('success', `✅ تم رفع الكتاب بنجاح: <strong>${escapeHtml(newItem.title)}</strong>`);
+        renderStudentPdfCards();
+        renderPdfLibrary();
+        toast('📄 تم رفع الكتاب بنجاح! +10 نقطة');
+      }, 500);
+    } catch (err) {
+      progWrap.classList.remove('active');
+      if (err.name === 'QuotaExceededError' || err.toString().includes('quota')) {
+        showUploadStatus('error', '❌ مساحة التخزين ممتلئة. احذف بعض الكتب أولاً.');
+      } else {
+        showUploadStatus('error', '❌ فشل رفع الملف. حاول مرة أخرى.');
+      }
+    }
+  };
+  reader.onerror = () => {
+    progWrap.classList.remove('active');
+    showUploadStatus('error', '❌ فشل قراءة الملف. حاول مرة أخرى.');
+  };
+  reader.readAsDataURL(file);
+}
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+function deleteStudentPdf(i) {
+  const items = getStudentPdfs();
+  const name = items[i]?.title || 'الملف';
+  items.splice(i, 1);
+  saveStudentPdfs(items);
+  renderStudentPdfCards();
+  renderPdfLibrary();
+  toast(`🗑️ تم حذف: ${name}`);
+}
+
+function openPdfFromStorage(source, i) {
+  let item;
+  if (source === 'personal') item = getStudentPdfs()[i];
+  else item = getSchoolPdfs()[i];
+  if (!item) { toast('❌ الملف غير موجود'); return; }
+  currentPdfDataUrl = item.dataUrl;
+  currentPdfTitle = item.title;
+  openPdfReader(item.dataUrl, item.title);
+}
+
+function downloadPdfFromStorage(source, i) {
+  let item;
+  if (source === 'personal') item = getStudentPdfs()[i];
+  else item = getSchoolPdfs()[i];
+  if (!item) { toast('❌ الملف غير موجود'); return; }
+  downloadPdfData(item.dataUrl, item.title);
+}
+
+function downloadPdfData(dataUrl, title) {
+  try {
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = (title || 'كتاب') + '.pdf';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast('⬇️ جاري تحميل: ' + title);
+  } catch (e) {
+    toast('❌ فشل التحميل');
+  }
+}
+
+function downloadCurrentPdf() {
+  if (!currentPdfDataUrl) { toast('لا يوجد ملف مفتوح'); return; }
+  downloadPdfData(currentPdfDataUrl, currentPdfTitle);
+}
+
+/* ═══════════════════════════════════════════
+   PDF READER
+   ═══════════════════════════════════════════ */
+let pdfDoc = null, currentPage = 1, isRenderingPdf = false;
+
+async function openPdfReader(pdfUrl, bookTitle) {
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    currentPdfDataUrl = pdfUrl;
+    currentPdfTitle = bookTitle;
+    document.getElementById('pdf-title').textContent = '📖 ' + bookTitle;
+    document.getElementById('pdf-modal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    
+    document.getElementById('pdf-reader-body').innerHTML = `
+      <div style="text-align: center; color: white">
+        <div class="pdf-spinner" style="margin: 0 auto 16px"></div>
+        <div style="font-size: 0.9375rem">جاري تحميل الكتاب…</div>
+      </div>`;
+    
+    pdfDoc = await pdfjsLib.getDocument(pdfUrl).promise;
+    currentPage = 1;
+    document.getElementById('pdf-page-info').textContent = `1 / ${pdfDoc.numPages}`;
+    document.getElementById('pdf-reader-body').innerHTML = '<canvas id="pdf-canvas"></canvas>';
+    renderPdfPage(1);
+  } catch (e) {
+    toast('❌ خطأ في تحميل الكتاب: ' + e.message);
+    closePdfReader();
+  }
+}
+
+async function renderPdfPage(pageNum) {
+  if (!pdfDoc || isRenderingPdf) return;
+  isRenderingPdf = true;
+  try {
+    const page = await pdfDoc.getPage(pageNum);
+    const scale = Math.min(1.8, (window.innerWidth - 80) / page.getViewport({scale: 1}).width);
+    const viewport = page.getViewport({scale});
+    const canvas = document.getElementById('pdf-canvas');
+    if (!canvas) { isRenderingPdf = false; return; }
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+    currentPage = pageNum;
+    document.getElementById('pdf-page-info').textContent = `${pageNum} / ${pdfDoc.numPages}`;
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    if (prevBtn) prevBtn.disabled = pageNum <= 1;
+    if (nextBtn) nextBtn.disabled = pageNum >= pdfDoc.numPages;
+  } catch (e) { console.error(e); }
+  isRenderingPdf = false;
+}
+
+function nextPdfPage() {
+  if (pdfDoc && currentPage < pdfDoc.numPages) renderPdfPage(currentPage + 1);
+}
+
+function prevPdfPage() {
+  if (pdfDoc && currentPage > 1) renderPdfPage(currentPage - 1);
+}
+
+function closePdfReader() {
+  document.getElementById('pdf-modal').classList.remove('open');
+  document.body.style.overflow = '';
+  pdfDoc = null;
+  currentPdfDataUrl = null;
+}
+
+/* ═══════════════════════════════════════════
+   READING
+   ═══════════════════════════════════════════ */
+function renderReading() {
+  const s = getState();
+  const grid = document.getElementById('reading-grid');
+  const books = s.borrowed.map(id => findBook(id)?.bk).filter(Boolean);
+  
+  if (!books.length) {
+    grid.innerHTML = `<div class="empty-state"><span class="empty-state-icon">📖</span><div class="empty-state-text">لم تستعر أي كتاب بعد</div></div>`;
+    return;
+  }
+  
+  grid.innerHTML = books.map(bk => {
+    const prog = s.progress[bk.id] || 0;
+    const pct = bk.pages ? Math.round((prog / bk.pages) * 100) : 0;
+    return `<div class="my-book-card">
+      <div class="my-book-emoji">${bk.emoji || '📖'}</div>
+      <div class="my-book-info">
+        <div class="my-book-title">${escapeHtml(bk.title)}</div>
+        <div class="my-book-author">${escapeHtml(bk.author)}</div>
+        <div class="progress-wrap">
+          <div class="progress-label"><span>التقدم</span><span>${pct}%</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="width: ${pct}%"></div></div>
+        </div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px">${prog} / ${bk.pages} صفحة</div>
+        <button onclick="openModal('${bk.id}')" class="book-btn book-btn-primary" style="margin-top: 12px; width: auto; padding: 8px 20px;">متابعة القراءة</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════
+   WISHLIST
+   ═══════════════════════════════════════════ */
+function renderWishlist() {
+  const s = getState();
+  const grid = document.getElementById('wishlist-grid');
+  const books = s.wishlist.map(id => findBook(id)?.bk).filter(Boolean);
+  
+  if (!books.length) {
+    grid.innerHTML = `<div class="empty-state"><span class="empty-state-icon">❤️</span><div class="empty-state-text">قائمتك فارغة — ابحث عن كتب وأضفها!</div></div>`;
+    return;
+  }
+  
+  grid.innerHTML = books.map(bk => `<div class="my-book-card">
+    <div class="my-book-emoji">${bk.emoji || '📖'}</div>
+    <div class="my-book-info">
+      <div class="my-book-title">${escapeHtml(bk.title)}</div>
+      <div class="my-book-author">${escapeHtml(bk.author)}</div>
+      <div style="display: flex; gap: 8px; margin-top: 12px">
+        <button onclick="openModal('${bk.id}')" class="book-btn book-btn-primary" style="width: auto; padding: 8px 16px;">استعارة</button>
+        <button onclick="toggleWish('${bk.id}', null)" class="book-btn book-btn-secondary" style="width: auto; padding: 8px 16px;">إزالة ❌</button>
+      </div>
+    </div>
+  </div>`).join('');
+}
+
+/* ═══════════════════════════════════════════
+   BADGES
+   ═══════════════════════════════════════════ */
+function renderBadges() {
+  const s = getState();
+  const earned = s.earnedBadges || [];
+  document.getElementById('badges-grid').innerHTML = BADGES_DEF.map((b, i) => `
+    <div class="badge-card ${earned.includes(b.id) ? 'earned' : ''}" style="animation-delay: ${i * 50}ms">
+      <span class="badge-icon">${b.icon}</span>
+      <div class="badge-name">${b.name}</div>
+      <div class="badge-desc">${b.desc}</div>
+      <div class="badge-points">+${b.pts} نقطة</div>
+      <div class="badge-status ${earned.includes(b.id) ? 'earned' : 'locked'}">
+        ${earned.includes(b.id) ? '✅ محقق' : '🔒 غير محقق'}
+      </div>
+    </div>`).join('');
+}
+
+/* ═══════════════════════════════════════════
+   LEADERBOARD
+   ═══════════════════════════════════════════ */
+function renderLeaderboard() {
+  const allData = [];
+  const bw = getAdminBorrows();
+  const map = {};
+  bw.forEach(b => {
+    if (!map[b.massar]) map[b.massar] = {massar: b.massar, name: b.name, books: 0};
+    map[b.massar].books++;
+  });
+  Object.values(map).forEach(st => {
+    const pts = JSON.parse(localStorage.getItem('st_' + st.massar) || '{}').points || 0;
+    allData.push({...st, points: pts});
+  });
+  
+  const s = getState();
+  if (!map[ME?.massar]) {
+    allData.push({massar: ME.massar, name: ME.name, books: s.borrowed_count || 0, points: s.points || 0});
+  }
+  
+  allData.sort((a, b) => b.points - a.points);
+  const rankEmojis = ['🥇', '🥈', '🥉'];
+  const rankClasses = ['gold', 'silver', 'bronze'];
+  const avatarColors = ['#1e3a5f', '#1e5e3a', '#5e1a2e', '#3a1a5e', '#1a4a4a'];
+  
+  const container = document.getElementById('lb-list');
+  container.innerHTML = allData.slice(0, 20).map((st, i) => `
+    <div class="lb-item ${st.massar === ME?.massar ? 'me' : ''}" style="animation-delay: ${i * 50}ms">
+      <div class="lb-rank ${rankClasses[i] || ''}">${i < 3 ? rankEmojis[i] : i + 1}</div>
+      <div class="lb-avatar" style="background: ${avatarColors[i % avatarColors.length]}">${st.name?.charAt(0) || '؟'}</div>
+      <div style="flex: 1">
+        <div class="lb-name">${st.name} ${st.massar === ME?.massar ? '(أنت)' : ''}</div>
+        <div class="lb-books">${st.books} كتاب</div>
+      </div>
+      <div class="lb-points">⭐ ${st.points}</div>
+    </div>`).join('') || `<div class="empty-state"><span class="empty-state-icon">🏆</span><div class="empty-state-text">لا توجد بيانات بعد</div></div>`;
+}
+
+/* ═══════════════════════════════════════════
+   PROFILE
+   ═══════════════════════════════════════════ */
+function renderProfile() {
+  const s = getState();
+  const earned = s.earnedBadges || [];
+  
+  document.getElementById('profile-hero').innerHTML = `
+    <div class="profile-avatar">${ME.name?.charAt(0) || '؟'}</div>
+    <div class="profile-info">
+      <div class="profile-name">${ME.name}</div>
+      <div class="profile-id">${ME.massar}</div>
+      <div class="profile-stats">
+        <div class="profile-stat">
+          <div class="profile-stat-value">${s.points || 0}</div>
+          <div class="profile-stat-label">نقطة</div>
+        </div>
+        <div class="profile-stat">
+          <div class="profile-stat-value">${s.borrowed_count || s.borrowed?.length || 0}</div>
+          <div class="profile-stat-label">كتاب مستعار</div>
+        </div>
+        <div class="profile-stat">
+          <div class="profile-stat-value">${s.completed?.length || 0}</div>
+          <div class="profile-stat-label">مكتمل</div>
+        </div>
+        <div class="profile-stat">
+          <div class="profile-stat-value">${earned.length}</div>
+          <div class="profile-stat-label">شارة</div>
+        </div>
+      </div>
+      <div class="profile-badges">
+        ${earned.slice(0, 5).map(id => {
+          const b = BADGES_DEF.find(x => x.id === id);
+          return b ? `<div class="badge-chip gold">${b.icon} ${b.name}</div>` : '';
+        }).join('')}
+      </div>
+    </div>`;
+  
+  document.getElementById('profile-stats-grid').innerHTML = `
+    <div style="background: rgba(61, 107, 255, 0.08); border: 1px solid rgba(61, 107, 255, 0.2); border-radius: var(--radius-xl); padding: var(--space-5)">
+      <div style="font-size: 1.75rem; margin-bottom: 6px">📖</div>
+      <div style="font-size: 1.5rem; font-weight: 800; color: var(--primary-400)">${Object.keys(s.ratings || {}).length}</div>
+      <div style="font-size: 0.75rem; color: var(--text-tertiary)">كتاب قيّمته</div>
+    </div>
+    <div style="background: rgba(20, 184, 166, 0.08); border: 1px solid rgba(20, 184, 166, 0.2); border-radius: var(--radius-xl); padding: var(--space-5)">
+      <div style="font-size: 1.75rem; margin-bottom: 6px">🗺️</div>
+      <div style="font-size: 1.5rem; font-weight: 800; color: var(--accent-teal)">${s.topicsViewed?.length || 0}</div>
+      <div style="font-size: 0.75rem; color: var(--text-tertiary)">موضوع استكشفته</div>
+    </div>
+    <div style="background: rgba(244, 63, 94, 0.08); border: 1px solid rgba(244, 63, 94, 0.2); border-radius: var(--radius-xl); padding: var(--space-5)">
+      <div style="font-size: 1.75rem; margin-bottom: 6px">❤️</div>
+      <div style="font-size: 1.5rem; font-weight: 800; color: var(--accent-rose)">${s.wishlist?.length || 0}</div>
+      <div style="font-size: 0.75rem; color: var(--text-tertiary)">كتاب في قائمتك</div>
+    </div>
+    <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.2); border-radius: var(--radius-xl); padding: var(--space-5)">
+      <div style="font-size: 1.75rem; margin-bottom: 6px">📄</div>
+      <div style="font-size: 1.5rem; font-weight: 800; color: var(--accent-gold)">${getStudentPdfs().length}</div>
+      <div style="font-size: 0.75rem; color: var(--text-tertiary)">ملف PDF رفعته</div>
+    </div>`;
+  
+  const cGrid = document.getElementById('completed-grid');
+  const completed = (s.completed || []).map(id => findBook(id)?.bk).filter(Boolean);
+  cGrid.innerHTML = completed.length ? completed.map(bk => `<div class="my-book-card">
+    <div class="my-book-emoji">${bk.emoji || '📖'}</div>
+    <div class="my-book-info">
+      <div class="my-book-title">${escapeHtml(bk.title)}</div>
+      <div class="my-book-author">${escapeHtml(bk.author)}</div>
+      <span class="badge-chip" style="background: rgba(16, 185, 129, 0.1); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.2); margin-top: 8px">✅ مكتمل</span>
+    </div>
+  </div>`).join('') : `<div class="empty-state"><span class="empty-state-icon">📚</span><div class="empty-state-text">لم تكمل أي كتاب بعد</div></div>`;
+  
+  renderSummaryHistory();
+}
+
+/* ═══════════════════════════════════════════
+   RECOMMENDATIONS
+   ═══════════════════════════════════════════ */
+function renderRecs() {
+  const s = getState();
+  const all = allBooks();
+  const borrowed = s.borrowed || [];
+  const available = all.filter(b => !borrowed.includes(b.id) && !(s.completed || []).includes(b.id));
+  const sorted = available.sort((a, b) => (b.rating || 0) + (b.reads / 100) - (a.rating || 0) - (a.reads / 100));
+  
+  document.getElementById('rec-row').innerHTML = sorted.slice(0, 10).map((bk, i) => {
+    const coverBg = COVERS[Math.floor(Math.random() * COVERS.length)];
+    return `<div class="rec-card" onclick="openModal('${bk.id}')" style="animation-delay: ${i * 50}ms">
+      <div class="rec-cover" style="background: ${coverBg}">${bk.emoji || '📖'}</div>
+      <div class="rec-info">
+        <div class="rec-title">${escapeHtml(bk.title)}</div>
+        <div class="rec-why">⭐ ${bk.rating} · ${bk.reads} قراءة</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════
+   SUMMARY
+   ═══════════════════════════════════════════ */
+function getSummarySubmissions() {
+  return JSON.parse(localStorage.getItem('summary_submissions') || '[]');
+}
+
+function saveSummarySubmissions(data) {
+  localStorage.setItem('summary_submissions', JSON.stringify(data));
+}
+
+function previewSummaryImage(e) {
+  const file = e.target.files?.[0];
+  const preview = document.getElementById('summary-preview');
+  if (!file) { preview.innerHTML = ''; return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    preview.innerHTML = `<div><img src="${reader.result}" style="max-width: 100%; border-radius: var(--radius-lg); margin-top: 8px" alt="ملخص"/><div style="font-size: 0.75rem; color: var(--text-tertiary); margin-top: 4px">✅ الصورة جاهزة للرفع</div></div>`;
+  };
+  reader.readAsDataURL(file);
+}
+
+function submitSummary() {
+  const title = document.getElementById('summary-title').value.trim();
+  const note = document.getElementById('summary-note').value.trim();
+  const imageFile = document.getElementById('summary-image-input').files?.[0];
+  const statusEl = document.getElementById('summary-upload-status');
+  
+  if (!title) { toast('⚠️ أدخل عنوان الكتاب'); return; }
+  if (!imageFile) { toast('⚠️ اختر صورة التلخيص'); return; }
+  
+  statusEl.className = 'upload-status active loading';
+  statusEl.innerHTML = '⏳ جاري رفع التلخيص…';
+  statusEl.style.display = 'flex';
+  
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const submissions = getSummarySubmissions();
+      submissions.unshift({
+        id: 'summary_' + Date.now(),
+        massar: ME.massar, name: ME.name, title, note,
+        image: reader.result,
+        date: new Date().toLocaleDateString('ar-MA'),
+        status: 'في الانتظار'
+      });
+      saveSummarySubmissions(submissions);
+      document.getElementById('summary-title').value = '';
+      document.getElementById('summary-note').value = '';
+      document.getElementById('summary-image-input').value = '';
+      document.getElementById('summary-preview').innerHTML = '';
+      statusEl.className = 'upload-status active success';
+      statusEl.innerHTML = `✅ تم رفع تلخيص "<strong>${escapeHtml(title)}</strong>" بنجاح`;
+      renderSummaryHistory();
+      toast('✅ تم رفع التلخيص بنجاح');
+    } catch (err) {
+      statusEl.className = 'upload-status active error';
+      statusEl.innerHTML = '❌ فشل رفع التلخيص. حاول مرة أخرى.';
+    }
+  };
+  reader.onerror = () => {
+    statusEl.className = 'upload-status active error';
+    statusEl.innerHTML = '❌ فشل قراءة الصورة.';
+  };
+  reader.readAsDataURL(imageFile);
+}
+
+function renderSummaryHistory() {
+  const history = getSummarySubmissions().filter(item => item.massar === ME?.massar);
+  const container = document.getElementById('summary-history');
+  if (!container) return;
+  
+  if (!history.length) {
+    container.innerHTML = '<div class="empty-state" style="padding: 24px"><span class="empty-state-icon" style="font-size: 2rem">📝</span><div class="empty-state-text" style="font-size: 0.875rem">لم ترفع أي تلخيص بعد.</div></div>';
+    return;
+  }
+  
+  container.innerHTML = `<div style="font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); margin-bottom: 10px">📋 تلخيصاتي (${history.length})</div>` +
+    history.map(item => `
+    <div class="summary-item">
+      <div class="summary-item-title">${escapeHtml(item.title)}</div>
+      <div class="summary-item-meta">📅 ${item.date} · الحالة: ${item.status}</div>
+      ${item.note ? `<div class="summary-item-note">${escapeHtml(item.note)}</div>` : ''}
+      ${item.image ? `<img src="${item.image}" alt="ملخص" class="summary-thumb"/>` : ''}
+    </div>`).join('');
+}
+
+function saveReadingPosition(bookId) {
+  const s = getState();
+  const v = s.progress?.[bookId] || 0;
+  if (!bookId || v < 1) { toast('⚠️ حدد الصفحة الحالية أولاً'); return; }
+  saveState(s);
+  toast('✅ تم حفظ موقع القراءة');
+}
+
+/* ═══════════════════════════════════════════
+   TOAST
+   ═══════════════════════════════════════════ */
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+/* ═══════════════════════════════════════════
+   THEME
+   ═══════════════════════════════════════════ */
+function initThemeMode() {
+  const stored = localStorage.getItem('library_theme');
+  const isLight = stored ? stored === 'light' : new Date().getHours() >= 6 && new Date().getHours() < 18;
+  document.body.classList.toggle('light-mode', isLight);
+  const btn = document.getElementById('theme-btn');
+  if (btn) btn.textContent = isLight ? '🌙' : '☀️';
+}
+
+function toggleTheme() {
+  const light = document.body.classList.toggle('light-mode');
+  localStorage.setItem('library_theme', light ? 'light' : 'dark');
+  const btn = document.getElementById('theme-btn');
+  if (btn) btn.textContent = light ? '🌙' : '☀️';
+  toast(`تم التبديل إلى وضع ${light ? 'نهاري 🌞' : 'ليلي 🌙'}`);
+}
+
+/* ═══════════════════════════════════════════
+   KEYBOARD NAVIGATION
+   ═══════════════════════════════════════════ */
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('pdf-modal').classList.contains('open')) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') nextPdfPage();
+  if (e.key === 'ArrowRight' || e.key === 'ArrowUp') prevPdfPage();
+  if (e.key === 'Escape') closePdfReader();
+});
+
+/* ═══════════════════════════════════════════
+   INIT
+   ═══════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  initThemeMode();
+  
+  const storedMassar = localStorage.getItem('current_massar');
+  const storedName = localStorage.getItem('current_name');
+  if (storedMassar && storedName) {
+    ME = {massar: storedMassar, name: storedName};
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('hdr-massar').textContent = storedMassar;
+    updatePtsDisplay();
+    renderAll();
+  }
+});
+</script>
+</body>
+</html>
+'''
+
+with open('/mnt/agents/output/library_student_v2.html', 'a', encoding='utf-8') as f:
+    f.write(js_part2)
+
+# Verify the file
+with open('/mnt/agents/output/library_student_v2.html', 'r', encoding='utf-8') as f:
+    content = f.read()
+
+print(f"Total file size: {len(content)} chars")
+print(f"Total lines: {len(content.splitlines())}")
+print("File saved successfully!")

@@ -1,0 +1,714 @@
+/* ═══════════════════════════════════════════
+   PARTICLES SYSTEM
+   ═══════════════════════════════════════════ */
+(function() {
+  const canvas = document.getElementById('particles-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return; // Added check to ensure ctx is not null
+  let W, H, particles = [];
+  
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+    particles = [];
+    const count = Math.min(60, Math.floor((W * H) / 25000));
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: (Math.random() - 0.5) * 0.3,
+        r: Math.random() * 1.5 + 0.5,
+        opacity: Math.random() * 0.5 + 0.2
+      });
+    }
+  }
+  
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const isDark = !document.body.classList.contains('light-mode');
+    const baseColor = isDark ? '91, 155, 255' : '61, 107, 255';
+    
+    particles.forEach(p => {
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1;
+      if (p.y < 0 || p.y > H) p.vy *= -1;
+      
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${baseColor}, ${p.opacity * (isDark ? 0.4 : 0.2)})`;
+      ctx.fill();
+    });
+    
+    particles.forEach((a, i) => {
+      particles.slice(i + 1).forEach(b => {
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 120) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = `rgba(${baseColor}, ${0.06 * (1 - dist / 120) * (isDark ? 1 : 0.5)})`;
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        }
+      });
+    });
+    
+    requestAnimationFrame(draw);
+  }
+  
+  window.addEventListener('resize', resize);
+  resize();
+  draw();
+})();
+
+/* ═══════════════════════════════════════════
+   DATA
+   ═══════════════════════════════════════════ */
+const TOPICS = [
+  {id: 'adab', name: 'الأدب', icon: '📚', bg: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=600&q=80', branches: [
+    {id: 'riwaya', name: 'الرواية', icon: '📖', books: [
+      {id: 'b1', title: 'موسم الهجرة إلى الشمال', author: 'الطيب صالح', pages: 190, emoji: '📖', desc: 'رواية عربية كلاسيكية تتناول صدام الثقافات.', rating: 4.5, reads: 42},
+      {id: 'b2', title: 'البؤساء', author: 'فيكتور هوغو', pages: 1200, emoji: '📙', desc: 'ملحمة أدبية في فرنسا القرن 19.', rating: 4.8, reads: 78},
+      {id: 'b3', title: 'مئة عام من العزلة', author: 'غابرييل ماركيز', pages: 450, emoji: '📗', desc: 'رواية سحرية رمزية عميقة.', rating: 4.7, reads: 55},
+    ]},
+    {id: 'shir', name: 'الشعر', icon: '🖋️', books: [
+      {id: 'b4', title: 'ديوان المتنبي', author: 'المتنبي', pages: 820, emoji: '📜', desc: 'من أرقى دواوين الشعر العربي.', rating: 4.6, reads: 34},
+      {id: 'b5', title: 'ديوان نزار قباني', author: 'نزار قباني', pages: 600, emoji: '🖋️', desc: 'أجمل قصائد في الحب والوطن.', rating: 4.4, reads: 61},
+    ]},
+    {id: 'masrah', name: 'المسرح', icon: '🎭', books: [
+      {id: 'b6', title: 'عطيل', author: 'شكسبير', pages: 210, emoji: '🎭', desc: 'مسرحية عن الغيرة والخيانة.', rating: 4.2, reads: 22},
+    ]},
+  ]},
+  {id: 'philo', name: 'الفلسفة وعلم النفس', icon: '🧠', bg: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=600&q=80', branches: [
+    {id: 'selfdev', name: 'تطوير الذات', icon: '🌱', books: [
+      {id: 'b7', title: 'قوة الآن', author: 'إيكهارت تولي', pages: 220, emoji: '🌱', desc: 'السلام الداخلي والحضور في اللحظة.', rating: 4.5, reads: 66},
+      {id: 'b8', title: 'العادات الذرية', author: 'جيمس كلير', pages: 280, emoji: '⚗️', desc: 'كيف تبني عادات تحدث تغييرات كبيرة.', rating: 4.7, reads: 80},
+    ]},
+    {id: 'philo-mod', name: 'الفلسفة الحديثة', icon: '💡', books: [
+      {id: 'b9', title: 'هكذا تكلم زرادشت', author: 'نيتشه', pages: 340, emoji: '⚡', desc: 'كتاب نيتشه الفلسفي الأشهر.', rating: 4.3, reads: 45},
+    ]},
+  ]},
+  {id: 'hist', name: 'التاريخ والجغرافيا', icon: '🌍', bg: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=600&q=80', branches: [
+    {id: 'hist-islam', name: 'التاريخ الإسلامي', icon: '🕌', books: [
+      {id: 'b10', title: 'مقدمة ابن خلدون', author: 'ابن خلدون', pages: 700, emoji: '🕌', desc: 'أعظم كتاب في فلسفة التاريخ.', rating: 4.8, reads: 52},
+    ]},
+  ]},
+  {id: 'sci', name: 'العلوم الطبيعية', icon: '🔬', bg: 'https://images.unsplash.com/photo-1532094349884-543559ba97b8?w=600&q=80', branches: [
+    {id: 'physics', name: 'الفيزياء', icon: '⚛️', books: [
+      {id: 'b11', title: 'تاريخ موجز للزمان', author: 'ستيفن هوكينج', pages: 260, emoji: '🌌', desc: 'رحلة من الانفجار الكبير للثقوب السوداء.', rating: 4.6, reads: 58},
+    ]},
+    {id: 'bio', name: 'الأحياء', icon: '🧬', books: [
+      {id: 'b12', title: 'أصل الأنواع', author: 'داروين', pages: 480, emoji: '🧬', desc: 'الكتاب الذي غيّر فهم نشأة الحياة.', rating: 4.4, reads: 36},
+    ]},
+  ]},
+  {id: 'tech', name: 'التكنولوجيا', icon: '💻', bg: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&q=80', branches: [
+    {id: 'prog', name: 'البرمجة', icon: '👨‍💻', books: [
+      {id: 'b13', title: 'Clean Code', author: 'روبرت مارتن', pages: 431, emoji: '💻', desc: 'دليل الكتابة الاحترافية للكود.', rating: 4.7, reads: 71},
+    ]},
+    {id: 'ai', name: 'الذكاء الاصطناعي', icon: '🤖', books: [
+      {id: 'b14', title: 'الذكاء الاصطناعي: مقدمة', author: 'راسل ونورفيغ', pages: 1132, emoji: '🤖', desc: 'المرجع المعياري في الذكاء الاصطناعي.', rating: 4.5, reads: 53},
+    ]},
+  ]},
+  {id: 'eco', name: 'الاقتصاد', icon: '💼', bg: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=600&q=80', branches: [
+    {id: 'startup', name: 'ريادة الأعمال', icon: '🚀', books: [
+      {id: 'b15', title: 'الأب الغني والأب الفقير', author: 'روبرت كيوساكي', pages: 336, emoji: '💰', desc: 'الاستثمار والحرية المالية.', rating: 4.6, reads: 90},
+      {id: 'b16', title: 'Lean Startup', author: 'إريك ريس', pages: 299, emoji: '💡', desc: 'بناء الشركات الناشئة الناجحة.', rating: 4.4, reads: 67},
+    ]},
+  ]},
+  {id: 'dini', name: 'الدراسات الإسلامية', icon: '🕌', bg: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?w=600&q=80', branches: [
+    {id: 'hadith', name: 'الحديث', icon: '✨', books: [
+      {id: 'b17', title: 'رياض الصالحين', author: 'النووي', pages: 600, emoji: '✨', desc: 'مجموعة من الأحاديث النبوية المختارة.', rating: 4.9, reads: 88},
+    ]},
+    {id: 'tafsir', name: 'التفسير', icon: '📖', books: [
+      {id: 'b18', title: 'تفسير ابن كثير', author: 'ابن كثير', pages: 2000, emoji: '📖', desc: 'من أشهر كتب تفسير القرآن.', rating: 4.9, reads: 75},
+    ]},
+  ]},
+  {id: 'kids', name: 'كتب الأطفال', icon: '🧒', bg: 'https://images.unsplash.com/photo-1594736797933-d0401ba2fe65?w=600&q=80', branches: [
+    {id: 'fantasy', name: 'قصص خيالية', icon: '🦄', books: [
+      {id: 'b19', title: 'الأمير الصغير', author: 'سانت إكزوبيري', pages: 96, emoji: '👑', desc: 'قصة إنسانية عميقة للناشئة.', rating: 4.9, reads: 95, isNew: true},
+      {id: 'b20', title: 'هاري بوتر وحجر الفيلسوف', author: 'ج.ك. رولينج', pages: 320, emoji: '⚡', desc: 'البداية السحرية لأشهر سلسلة روائية.', rating: 4.8, reads: 110, isNew: true},
+    ]},
+  ]},
+  {id: 'health', name: 'الصحة والطب', icon: '🧑‍⚕️', bg: 'https://images.unsplash.com/photo-1532938911079-1b06ac7ceec7?w=600&q=80', branches: [
+    {id: 'nutrition', name: 'التغذية', icon: '🥗', books: [
+      {id: 'b21', title: 'كيف لا تموت', author: 'مايكل غريغر', pages: 562, emoji: '💊', desc: 'الوقاية من أمراض العصر.', rating: 4.5, reads: 48},
+    ]},
+  ]},
+];
+
+const COVERS = ['#1e3a5f', '#1e4a3a', '#3a1a2e', '#1a2e3a', '#2e1a4a', '#2a2a1a', '#1a3a3a', '#2a1a3a', '#3a2a1a', '#1a2a4a'];
+
+function allBooks() {
+  const result = [];
+  TOPICS.forEach(t => t.branches.forEach(b => b.books.forEach(bk => result.push({
+    ...bk, topicId: t.id, topicName: t.name, branchName: b.name
+  }))));
+  return result;
+}
+
+const BADGES_DEF = [
+  {id: 'first', icon: '🌟', name: 'الخطوة الأولى', desc: 'استعر كتابك الأول', pts: 50, cond: s => s.borrowed >= 1},
+  {id: 'reader5', icon: '📚', name: 'قارئ نشيط', desc: 'استعر 5 كتب', pts: 100, cond: s => s.borrowed >= 5},
+  {id: 'reader10', icon: '🏆', name: 'عاشق القراءة', desc: 'استعر 10 كتب', pts: 200, cond: s => s.borrowed >= 10},
+  {id: 'finisher', icon: '✅', name: 'المنجز', desc: 'أكمل قراءة كتاب كامل', pts: 150, cond: s => s.completed >= 1},
+  {id: 'wish5', icon: '❤️', name: 'محب الكتب', desc: 'أضف 5 كتب لقائمتك', pts: 30, cond: s => s.wished >= 5},
+  {id: 'rater', icon: '⭐', name: 'الناقد', desc: 'قيّم 3 كتب', pts: 40, cond: s => s.rated >= 3},
+  {id: 'explorer', icon: '🗺️', name: 'المستكشف', desc: 'تصفح 5 مواضيع مختلفة', pts: 60, cond: s => s.topics >= 5},
+  {id: 'pdf_uploader', icon: '📄', name: 'رافع المحتوى', desc: 'ارفع أول ملف PDF', pts: 30, cond: s => s.pdfUploaded >= 1},
+  {id: 'legend', icon: '👑', name: 'أسطورة المكتبة', desc: 'احصل على 500 نقطة', pts: 300, cond: s => s.points >= 500},
+];
+
+let ME = null;
+let view = 'topics';
+let selTopic = null;
+let selBranch = null;
+let currentPdfDataUrl = null;
+let currentPdfTitle = '';
+let searchTimeout = null;
+
+/* ═══════════════════════════════════════════
+   STATE MANAGEMENT
+   ═══════════════════════════════════════════ */
+function getState() {
+  if (!ME) return getDefaultState();
+  return JSON.parse(localStorage.getItem('st_' + ME.massar) || JSON.stringify(getDefaultState()));
+}
+
+function getDefaultState() {
+  return {
+    borrowed: [], wishlist: [], progress: {}, ratings: {},
+    points: 0, completed: [], topicsViewed: [], earnedBadges: [],
+    borrowed_count: 0, wished: 0, rated: 0, pdfUploaded: 0
+  };
+}
+
+function saveState(s) {
+  if (ME) localStorage.setItem('st_' + ME.massar, JSON.stringify(s));
+}
+
+function getAdminBorrows() {
+  return JSON.parse(localStorage.getItem('admin_borrows') || '[]');
+}
+
+function saveAdminBorrow(b) {
+  const d = getAdminBorrows();
+  d.push(b);
+  localStorage.setItem('admin_borrows', JSON.stringify(d));
+}
+
+function returnAdminBorrow(bookId) {
+  let d = getAdminBorrows();
+  d = d.map(b => b.id === bookId && b.massar === ME.massar ? {...b, returned: true} : b);
+  localStorage.setItem('admin_borrows', JSON.stringify(d));
+}
+
+/* ═══════════════════════════════════════════
+   LOGIN
+   ═══════════════════════════════════════════ */
+function doLogin() {
+  const massar = document.getElementById('l-massar').value.trim();
+  const name = document.getElementById('l-name').value.trim();
+  const errorEl = document.getElementById('lerr');
+  const errorMsg = document.getElementById('lerr-msg');
+  
+  if (!massar || !name) {
+    errorMsg.textContent = 'يرجى إدخال رقم المسار والاسم';
+    errorEl.classList.add('show');
+    return;
+  }
+  
+  if (!/^S\d{9}$/i.test(massar)) {
+    errorMsg.textContent = 'رقم المسار يجب أن يكون 10 أحرف ويبدأ بحرف S';
+    errorEl.classList.add('show');
+    return;
+  }
+  
+  errorEl.classList.remove('show');
+  ME = {massar: massar.toUpperCase(), name};
+  
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('hdr-massar').textContent = massar.toUpperCase();
+  
+  localStorage.setItem('current_massar', massar.toUpperCase());
+  localStorage.setItem('current_name', name);
+  
+  updatePtsDisplay();
+  renderAll();
+  toast('🎉 مرحباً بك في المكتبة، ' + name + '!');
+}
+
+function updatePtsDisplay() {
+  const s = getState();
+  const ptsEl = document.getElementById('hdr-pts');
+  if (ptsEl) {
+    animateNumber(ptsEl, parseInt(ptsEl.textContent) || 0, s.points || 0, 800);
+  }
+}
+
+function animateNumber(el, from, to, duration) {
+  const start = performance.now();
+  function step(now) {
+    const progress = Math.min((now - start) / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    el.textContent = Math.round(from + (to - from) * eased);
+    if (progress < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ═══════════════════════════════════════════
+   TABS
+   ═══════════════════════════════════════════ */
+function goTab(id, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('active');
+  if (el) el.classList.add('active');
+  
+  const map = {
+    explore: renderExplore,
+    'pdf-library': renderPdfLibrary,
+    reading: renderReading,
+    wishlist: renderWishlist,
+    badges: renderBadges,
+    leaderboard: renderLeaderboard,
+    profile: renderProfile
+  };
+  if (map[id]) map[id]();
+}
+
+function renderAll() {
+  renderExplore();
+  renderReading();
+  renderWishlist();
+  renderBadges();
+  renderLeaderboard();
+  renderProfile();
+  renderRecs();
+  renderPdfLibrary();
+}
+
+/* ═══════════════════════════════════════════
+   EXPLORE
+   ═══════════════════════════════════════════ */
+function renderExplore() {
+  if (view === 'topics') renderTopics();
+  else if (view === 'branches') renderBranches(selTopic);
+  else if (view === 'books') renderBooks(selTopic, selBranch);
+}
+
+function renderTopics() {
+  view = 'topics';
+  selTopic = null;
+  selBranch = null;
+  
+  document.getElementById('explore-title').innerHTML = '<span class="section-title-icon">📚</span><span>جميع المواضيع</span>';
+  document.getElementById('breadcrumb').innerHTML = '<span class="breadcrumb-item" onclick="goHome()"><span>🏠</span><span>الرئيسية</span></span>';
+  
+  const grid = document.getElementById('explore-grid');
+  grid.className = 'card-grid stagger-children';
+  grid.innerHTML = TOPICS.map((t, i) => {
+    const total = t.branches.reduce((a, b) => a + b.books.length, 0);
+    return `<div class="topic-card" style="animation-delay: ${i * 50}ms" onclick="renderBranches(TOPICS[${i}])">
+      <div class="topic-card-bg" style="background-image: url('${t.bg}')"></div>
+      <div class="topic-card-content">
+        <span class="topic-card-icon">${t.icon}</span>
+        <div class="topic-card-name">${t.name}</div>
+        <div class="topic-card-count">${t.branches.length} فروع · ${total} كتاب</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderBranches(topic) {
+  view = 'branches';
+  selTopic = topic;
+  
+  document.getElementById('explore-title').innerHTML = `<span class="section-title-icon">${topic.icon}</span><span>${topic.name}</span>`;
+  document.getElementById('breadcrumb').innerHTML = `
+    <span class="breadcrumb-item" onclick="goHome()"><span>🏠</span></span>
+    <span class="breadcrumb-separator">›</span>
+    <span class="breadcrumb-item"><span>${topic.name}</span></span>`;
+  
+  const s = getState();
+  if (!s.topicsViewed.includes(topic.id)) {
+    s.topicsViewed.push(topic.id);
+    addPts(5, 'استكشاف موضوع جديد', s);
+  }
+  saveState(s);
+  checkBadges();
+  
+  const grid = document.getElementById('explore-grid');
+  grid.className = 'card-grid-sm stagger-children';
+  grid.innerHTML = topic.branches.map((b, i) => `
+    <div class="branch-card" style="animation-delay: ${i * 60}ms" onclick="renderBooks(selTopic, TOPICS[${TOPICS.indexOf(topic)}].branches[${i}])">
+      <div class="branch-card-icon">${b.icon}</div>
+      <div class="branch-card-name">${b.name}</div>
+      <div class="branch-card-count">${b.books.length} كتاب</div>
+    </div>`).join('');
+}
+
+function renderBooks(topic, branch) {
+  view = 'books';
+  selTopic = topic;
+  selBranch = branch;
+  
+  document.getElementById('explore-title').innerHTML = `<span class="section-title-icon">${branch.icon}</span><span>${branch.name}</span>`;
+  document.getElementById('breadcrumb').innerHTML = `
+    <span class="breadcrumb-item" onclick="goHome()"><span>🏠</span></span>
+    <span class="breadcrumb-separator">›</span>
+    <span class="breadcrumb-item" onclick="renderBranches(selTopic)"><span>${topic.name}</span></span>
+    <span class="breadcrumb-separator">›</span>
+    <span class="breadcrumb-item"><span>${branch.name}</span></span>`;
+  
+  const s = getState();
+  const grid = document.getElementById('explore-grid');
+  grid.className = 'card-grid stagger-children';
+  grid.innerHTML = branch.books.map((bk, i) => bookCardHTML(bk, i, s)).join('');
+}
+
+function bookCardHTML(bk, i, s) {
+  const isBorrowed = s.borrowed.includes(bk.id);
+  const isCompleted = s.completed?.includes(bk.id);
+  const isWished = s.wishlist.includes(bk.id);
+  const prog = s.progress[bk.id] || 0;
+  const progPct = bk.pages ? Math.round((prog / bk.pages) * 100) : 0;
+  const status = isCompleted ? 'completed' : isBorrowed ? 'reading' : 'available';
+  const statusLabel = isCompleted ? '✅ مكتمل' : isBorrowed ? '📖 تقرأ الآن' : '✅ متوفر';
+  const coverBg = COVERS[i % COVERS.length];
+  
+  let progressHTML = '';
+  if (isBorrowed && !isCompleted) {
+    progressHTML = `
+      <div class="progress-wrap">
+        <div class="progress-label">
+          <span>التقدم</span>
+          <span>${progPct}%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width: ${progPct}%"></div>
+        </div>
+      </div>`;
+  }
+  
+  return `<div class="book-card" style="animation-delay: ${i * 70}ms" onclick="openModal('${bk.id}')">
+    <div class="book-cover" style="background: ${coverBg}">
+      ${bk.emoji || '📖'}
+      ${bk.isNew ? '<div class="book-ribbon">جديد</div>' : ''}
+    </div>
+    <div class="book-info">
+      <div class="book-title">${escapeHtml(bk.title)}</div>
+      <div class="book-author">${escapeHtml(bk.author)}</div>
+      <div class="book-rating">
+        <span class="book-stars">${'⭐'.repeat(Math.floor(bk.rating || 0))}</span>
+        <span class="book-rating-count">(${bk.reads})</span>
+      </div>
+      <div class="book-meta">
+        <span class="book-meta-item">📄 ${bk.pages} صفحة</span>
+        <span class="book-meta-item">👁️ ${bk.reads} قراءة</span>
+      </div>
+      ${progressHTML}
+      <span class="book-status ${status}">${statusLabel}</span>
+      <div class="book-actions" onclick="event.stopPropagation()">
+        <button class="book-btn book-btn-primary" onclick="openModal('${bk.id}')">${isBorrowed ? 'متابعة' : 'استعارة'}</button>
+        <button class="book-btn book-btn-secondary ${isWished ? 'wished' : ''}" onclick="toggleWish('${bk.id}', this)">${isWished ? '❤️' : '🤍'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function goHome() {
+  view = 'topics';
+  selTopic = null;
+  selBranch = null;
+  renderTopics();
+}
+
+/* ═══════════════════════════════════════════
+   SEARCH
+   ═══════════════════════════════════════════ */
+function doSearch(q) {
+  clearTimeout(searchTimeout);
+  const drop = document.getElementById('search-drop');
+  if (!q.trim()) {
+    drop.classList.remove('open');
+    return;
+  }
+  
+  searchTimeout = setTimeout(() => {
+    const all = allBooks();
+    const res = all.filter(b => 
+      b.title.includes(q) || 
+      b.author.includes(q) || 
+      b.topicName.includes(q) || 
+      b.branchName.includes(q)
+    ).slice(0, 8);
+    
+    drop.innerHTML = res.length ? res.map(b => `
+      <div class="search-item" onclick="openModal('${b.id}'); closeSearch();">
+        <div class="search-item-emoji">${b.emoji || '📖'}</div>
+        <div class="search-item-info">
+          <div class="search-item-title">${escapeHtml(b.title)}</div>
+          <div class="search-item-meta">${b.topicName} › ${b.branchName} · ${b.author}</div>
+        </div>
+      </div>`).join('') : 
+      '<div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 0.875rem">لا توجد نتائج</div>';
+    drop.classList.add('open');
+  }, 150);
+}
+
+function openSearch() {
+  const val = document.getElementById('search-inp').value;
+  if (val) doSearch(val);
+}
+
+function closeSearchDelayed() {
+  setTimeout(() => document.getElementById('search-drop').classList.remove('open'), 200);
+}
+
+function closeSearch() {
+  document.getElementById('search-drop').classList.remove('open');
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.header-search')) closeSearch();
+});
+
+function findBook(id) {
+  for (const t of TOPICS) {
+    for (const b of t.branches) {
+      for (const bk of b.books) {
+        if (bk.id === id) return {bk, topic: t, branch: b};
+      }
+    }
+  }
+  return null;
+}
+
+/* ═══════════════════════════════════════════
+   MODAL
+   ═══════════════════════════════════════════ */
+function openModal(id) {
+  const found = findBook(id);
+  if (!found) return;
+  const {bk, topic, branch} = found;
+  const s = getState();
+  const isBorrowed = s.borrowed.includes(id);
+  const isCompleted = s.completed?.includes(id);
+  const isWished = s.wishlist.includes(id);
+  const prog = s.progress[id] || 0;
+  const progPct = bk.pages ? Math.round((prog / bk.pages) * 100) : 0;
+  const myRating = s.ratings[id] || 0;
+  
+  document.getElementById('modal-content').innerHTML = `
+    <span class="modal-emoji">${bk.emoji || '📖'}</span>
+    <div class="modal-title">${escapeHtml(bk.title)}</div>
+    <div class="modal-author">✍️ ${escapeHtml(bk.author)} · ${topic.name} › ${branch.name}</div>
+    <div class="modal-stats">
+      <div class="modal-stat">
+        <div class="modal-stat-value">${bk.reads}</div>
+        <div class="modal-stat-label">قراءة</div>
+      </div>
+      <div class="modal-stat">
+        <div class="modal-stat-value">${bk.pages}</div>
+        <div class="modal-stat-label">صفحة</div>
+      </div>
+      <div class="modal-stat">
+        <div class="modal-stat-value">${bk.rating || '—'}</div>
+        <div class="modal-stat-label">تقييم</div>
+      </div>
+    </div>
+    <div class="modal-rating">
+      <div class="modal-rating-label">قيّم هذا الكتاب</div>
+      <div class="star-rating" id="star-input">
+        ${[1,2,3,4,5].map(n => `<span class="star-btn ${n <= myRating ? 'active' : ''}" onclick="rateBook('${id}', ${n})">⭐</span>`).join('')}
+      </div>
+    </div>
+    ${isBorrowed && !isCompleted ? `
+    <div class="modal-progress">
+      <div class="progress-label">
+        <span>التقدم</span>
+        <span id="prog-pct">${progPct}%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="prog-fill" style="width: ${progPct}%"></div>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center; margin-top: 12px">
+        <span style="font-size: 0.875rem; color: var(--text-tertiary)">الصفحة الحالية:</span>
+        <input type="number" id="page-inp" value="${prog}" min="0" max="${bk.pages}" 
+               style="width: 80px; text-align: center; padding: 8px; background: var(--bg-tertiary); border: 1.5px solid var(--border-default); border-radius: var(--radius-lg); color: var(--text-primary); font-family: 'Cairo', sans-serif;"
+               oninput="updateProg('${id}', ${bk.pages}, this.value)"/>
+        <span style="font-size: 0.875rem; color: var(--text-tertiary)">/ ${bk.pages}</span>
+      </div>
+    </div>` : ''}
+    <div class="modal-desc">${escapeHtml(bk.desc || '')}</div>
+    <div class="modal-actions">
+      ${!isBorrowed ? `<button class="modal-btn modal-btn-primary" onclick="borrowBook('${id}')">📚 استعارة الكتاب</button>` : ''}
+      ${isBorrowed && !isCompleted ? `<button class="modal-btn modal-btn-primary" onclick="markComplete('${id}', '${escapeHtml(bk.title)}')">✅ أكملت القراءة</button>` : ''}
+      ${isBorrowed && !isCompleted ? `<button class="modal-btn modal-btn-secondary" onclick="saveReadingPosition('${id}')">💾 حفظ الموقع</button>` : ''}
+      ${isCompleted ? `<button class="modal-btn modal-btn-secondary" disabled>✅ مكتمل</button>` : ''}
+      <button class="modal-btn modal-btn-wish" onclick="toggleWish('${id}', null, true)">${isWished ? '❤️ في قائمتي' : '🤍 أضف للقائمة'}</button>
+      <button class="modal-btn modal-btn-secondary" onclick="closeModal()">إغلاق</button>
+    </div>`;
+  
+  document.getElementById('book-modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('book-modal')) {
+    document.getElementById('book-modal').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+}
+
+function updateProg(id, total, val) {
+  const v = Math.min(parseInt(val) || 0, total);
+  const pct = Math.round((v / total) * 100);
+  const s = getState();
+  s.progress[id] = v;
+  saveState(s);
+  
+  const fill = document.getElementById('prog-fill');
+  const pctEl = document.getElementById('prog-pct');
+  if (fill) fill.style.width = pct + '%';
+  if (pctEl) pctEl.textContent = pct + '%';
+}
+
+function rateBook(id, rating) {
+  const s = getState();
+  const isNew = !s.ratings[id];
+  s.ratings[id] = rating;
+  if (!s.rated) s.rated = 0;
+  if (isNew) s.rated++;
+  saveState(s);
+  checkBadges();
+  
+  document.querySelectorAll('#star-input .star-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', i < rating);
+  });
+  toast(`⭐ قيّمت الكتاب بـ ${rating} نجوم`);
+}
+
+function borrowBook(id) {
+  const found = findBook(id);
+  if (!found) return;
+  const {bk} = found;
+  const s = getState();
+  
+  if (s.borrowed.includes(id)) {
+    toast('📚 هذا الكتاب مستعار مسبقاً');
+    return;
+  }
+  
+  s.borrowed.push(id);
+  s.progress[id] = 0;
+  if (!s.borrowed_count) s.borrowed_count = 0;
+  s.borrowed_count++;
+  addPts(20, 'استعارة كتاب', s);
+  saveState(s);
+  
+  saveAdminBorrow({
+    id, massar: ME.massar, name: ME.name, title: bk.title,
+    emoji: bk.emoji || '📖', date: new Date().toLocaleDateString('ar-MA'),
+    topicId: found.topic.id, returned: false
+  });
+  
+  checkBadges();
+  toast('📚 تمت الاستعارة بنجاح! +20 نقطة');
+  closeModal();
+  renderAll();
+}
+
+function markComplete(id, title) {
+  const s = getState();
+  if (!s.completed) s.completed = [];
+  
+  if (!s.completed.includes(id)) {
+    s.completed.push(id);
+    s.progress[id] = findBook(id)?.bk?.pages || 0;
+    addPts(50, 'إتمام قراءة كتاب', s);
+    returnAdminBorrow(id);
+    s.borrowed = s.borrowed.filter(b => b !== id);
+    saveState(s);
+    checkBadges();
+    toast('🎉 أحسنت! أكملت قراءة الكتاب! +50 نقطة');
+    closeModal();
+    renderAll();
+  }
+}
+
+function toggleWish(id, btn, fromModal = false) {
+  const s = getState();
+  if (s.wishlist.includes(id)) {
+    s.wishlist = s.wishlist.filter(w => w !== id);
+    if (btn) {
+      btn.textContent = '🤍';
+      btn.classList.remove('wished');
+    }
+    toast('🤍 أُزيل من قائمتك');
+  } else {
+    s.wishlist.push(id);
+    if (!s.wished) s.wished = 0;
+    s.wished++;
+    addPts(5, 'إضافة لقائمة الأمنيات', s);
+    if (btn) {
+      btn.textContent = '❤️';
+      btn.classList.add('wished');
+    }
+    toast('❤️ أضيف لقائمتك! +5 نقطة');
+  }
+  if (fromModal) openModal(id);
+  saveState(s);
+  checkBadges();
+  renderWishlist();
+}
+
+function addPts(n, reason, s) {
+  if (!s) s = getState();
+  s.points = (s.points || 0) + n;
+  saveState(s);
+  updatePtsDisplay();
+}
+
+function checkBadges() {
+  const s = getState();
+  if (!s.earnedBadges) s.earnedBadges = [];
+  
+  const stats = {
+    borrowed: s.borrowed_count || s.borrowed?.length || 0,
+    completed: s.completed?.length || 0,
+    wished: s.wished || s.wishlist?.length || 0,
+    rated: s.rated || Object.keys(s.ratings || {}).length,
+    topics: s.topicsViewed?.length || 0,
+    points: s.points || 0,
+    pdfUploaded: s.pdfUploaded || 0
+  };
+  
+  let newBadge = false;
+  BADGES_DEF.forEach(b => {
+    if (!s.earnedBadges.includes(b.id) && b.cond(stats)) {
+      s.earnedBadges.push(b.id);
+      s.points = (s.points || 0) + b.pts;
+      newBadge = true;
+      setTimeout(() => toast(`🏆 شارة جديدة: ${b.icon} ${b.name}! +${b.pts} نقطة`), 300);
+    }
+  });
+  
+  if (newBadge) {
+    saveState(s);
+    updatePtsDisplay();
+  }
+}
